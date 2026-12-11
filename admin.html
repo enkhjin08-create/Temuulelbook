@@ -607,6 +607,20 @@
     </section>
 
     <div class="promo-panel">
+      <button type="button" class="btn-toggle-promo" id="toggleUsersBtn">👤 Хэрэглэгчийн и-мэйл баталгаажуулах</button>
+      <div id="usersPanelBody" hidden>
+        <p class="stats-note" style="margin:0 0 10px;">Хэрэглэгчид баталгаажуулах и-мэйл очихгүй бол эндээс гараар нь нээж өгнө. Хэрэглэгч эхлээд сайт дээр бүртгүүлсэн байх ёстой.</p>
+        <div class="promo-create-form">
+          <input type="text" id="verifyUserEmail" placeholder="хэрэглэгчийн и-мэйл" autocapitalize="off" autocorrect="off" inputmode="email" />
+          <button type="button" class="btn-promo-create" id="verifyUserBtn">✓ Шууд баталгаажуулах</button>
+          <button type="button" class="btn-toggle-promo" id="verifyLinkBtn">🔗 Холбоос үүсгэх</button>
+        </div>
+        <p class="stats-note" id="verifyUserStatus"></p>
+        <input type="text" id="verifyLinkOut" readonly hidden style="width:100%;font-size:12px;padding:8px;border-radius:8px;border:1px solid var(--cream-2);background:var(--cream);color:var(--plum);" />
+      </div>
+    </div>
+
+    <div class="promo-panel">
       <button type="button" class="btn-toggle-promo" id="toggleStatsBtn">📊 Статистик</button>
       <div id="statsPanelBody" hidden>
         <div class="stats-toolbar">
@@ -2908,6 +2922,52 @@ function escapeHtml(str) {
     hintBtn.textContent = "Ойлголоо";
     hint.classList.add("show");
   }
+})();
+</script>
+<script>
+// ---------- Хэрэглэгчийн и-мэйл гараар баталгаажуулах ----------
+(function () {
+  const toggle = document.getElementById("toggleUsersBtn");
+  const body = document.getElementById("usersPanelBody");
+  const emailEl = document.getElementById("verifyUserEmail");
+  const verifyBtn = document.getElementById("verifyUserBtn");
+  const linkBtn = document.getElementById("verifyLinkBtn");
+  const statusEl = document.getElementById("verifyUserStatus");
+  const linkOut = document.getElementById("verifyLinkOut");
+  if (!toggle) return;
+  toggle.addEventListener("click", () => { body.hidden = !body.hidden; });
+
+  async function call(mode) {
+    const email = emailEl.value.trim();
+    if (!email) { statusEl.textContent = "И-мэйл оруулна уу."; return; }
+    statusEl.textContent = "Түр хүлээнэ үү…";
+    linkOut.hidden = true;
+    verifyBtn.disabled = linkBtn.disabled = true;
+    try {
+      const res = await adminFetch("/.netlify/functions/admin-verify-user", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, mode }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Алдаа гарлаа.");
+      if (mode === "verify") {
+        statusEl.textContent = `✓ ${email} баталгаажлаа. Хэрэглэгч и-мэйл, нууц үгээрээ шууд нэвтэрч орно.`;
+      } else {
+        statusEl.textContent = "✓ Холбоос бэлэн (24 цаг хүчинтэй). Хуулаад Instagram DM-ээр илгээнэ үү:";
+        linkOut.value = data.url;
+        linkOut.hidden = false;
+        linkOut.focus();
+        linkOut.select();
+      }
+    } catch (err) {
+      statusEl.textContent = `Алдаа: ${err.message}`;
+    } finally {
+      verifyBtn.disabled = linkBtn.disabled = false;
+    }
+  }
+  verifyBtn.addEventListener("click", () => call("verify"));
+  linkBtn.addEventListener("click", () => call("link"));
 })();
 </script>
 </body>

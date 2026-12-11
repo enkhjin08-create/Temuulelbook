@@ -58,7 +58,7 @@ exports.handler = async (event) => {
     const host = (event.headers && (event.headers.host || event.headers.Host)) || "temuulelbook.netlify.app";
     const verifyUrl = `https://${host}/?verify=${verifyToken}`;
 
-    await sendEmail({
+    const mail = await sendEmail({
       to: email,
       subject: "И-мэйлээ баталгаажуулна уу — Зөвхөн Түүнд Kids Book",
       html: `
@@ -69,6 +69,15 @@ exports.handler = async (event) => {
         <p style="color:#888;font-size:12px;">Энэ холбоос 24 цагийн дараа хүчингүй болно.</p>
       `,
     });
+
+    if (!mail || !mail.ok) {
+      // Имэйл илгээгдээгүй бол "амжилттай" гэж хуурахгүй, хэрэглэгчид шууд хэлнэ
+      console.error("signup: verification email NOT sent to", email, mail && mail.error);
+      return respond(502, {
+        error: "Баталгаажуулах и-мэйл илгээж чадсангүй. Түр хүлээгээд дахин бүртгүүлж үзнэ үү, эсвэл Instagram DM-ээр бидэнтэй холбогдоно уу.",
+        emailFailed: true,
+      });
+    }
 
     return respond(200, { pendingVerification: true, email });
   } catch (err) {
