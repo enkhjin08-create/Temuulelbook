@@ -15,6 +15,7 @@ const childInterestsInput = document.getElementById("childInterests");
 
 // ---------- горим сонгох: AI зохиолттой эсвэл захиалагч өөрөө бичсэн түүх ----------
 const OWN_PAGE_COUNT = 10;
+const OWN_PAGE_MAX_CHARS = 600; // нэг хуудасны текстийн дээд хэмжээ (өмнө нь 220)
 const modeToggle = document.getElementById("modeToggle");
 const modeAiBtn = document.getElementById("modeAiBtn");
 const modeOwnBtn = document.getElementById("modeOwnBtn");
@@ -33,11 +34,18 @@ for (let i = 0; i < OWN_PAGE_COUNT; i++) {
   labelSpan.textContent = `${i + 1}-р хуудасны текст`;
   const textarea = document.createElement("textarea");
   textarea.className = "own-page-textarea";
-  textarea.rows = 2;
-  textarea.maxLength = 220;
+  textarea.rows = 5;
+  textarea.maxLength = OWN_PAGE_MAX_CHARS;
   textarea.placeholder = "Энэ хуудсанд юу болохыг бичнэ үү…";
+  const counter = document.createElement("small");
+  counter.className = "own-page-counter";
+  counter.textContent = `0 / ${OWN_PAGE_MAX_CHARS}`;
+  textarea.addEventListener("input", () => {
+    counter.textContent = `${textarea.value.length} / ${OWN_PAGE_MAX_CHARS}`;
+  });
   wrap.appendChild(labelSpan);
   wrap.appendChild(textarea);
+  wrap.appendChild(counter);
   ownPagesList.appendChild(wrap);
 }
 const ownPageTextareas = Array.from(document.querySelectorAll(".own-page-textarea"));
