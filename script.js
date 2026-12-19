@@ -528,6 +528,7 @@ orderForm.addEventListener("submit", async (e) => {
     claimPaidNote.hidden = true;
     orderForm.hidden = true;
     orderDone.hidden = false;
+    clearDraft();
   } catch (err) {
     alert(`Захиалга илгээхэд алдаа гарлаа: ${err.message}`);
   } finally {
@@ -1021,3 +1022,67 @@ childAgeUnitInput.addEventListener("change", () => {
     // localStorage хаалттай үед (private mode) статистикт тоологдохгүй — хамаагүй
   }
 })();
+
+
+// ---------- ноорог автоматаар хадгалах (хуудас дахин ачаалагдсан ч текст алдагдахгүй) ----------
+const DRAFT_KEY = "ztKidsbookDraft";
+
+function collectDraft() {
+  return {
+    mode: currentMode,
+    childName: childNameInput.value,
+    childAge: childAgeInput.value,
+    childAgeUnit: childAgeUnitInput.value,
+    childGender: childGenderInput.value,
+    childInterests: childInterestsInput.value,
+    ownTitle: ownStoryTitleInput.value,
+    ownPages: ownPageTextareas.map((ta) => ta.value),
+    savedAt: Date.now(),
+  };
+}
+
+let draftTimer = null;
+function saveDraftSoon() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(collectDraft()));
+    } catch (e) { /* хадгалж чадахгүй бол чимээгүй өнгөрнө */ }
+  }, 400);
+}
+
+function clearDraft() {
+  clearTimeout(draftTimer);
+  try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+}
+
+function restoreDraft() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch (e) {}
+  if (!d || Date.now() - (d.savedAt || 0) > 30 * 24 * 3600 * 1000) return;
+  if (d.childName) childNameInput.value = d.childName;
+  if (d.childAgeUnit) {
+    childAgeUnitInput.value = d.childAgeUnit;
+    childAgeUnitInput.dispatchEvent(new Event("change"));
+  }
+  if (d.childAge) childAgeInput.value = d.childAge;
+  if (d.childGender) childGenderInput.value = d.childGender;
+  if (d.childInterests) childInterestsInput.value = d.childInterests;
+  if (d.ownTitle) ownStoryTitleInput.value = d.ownTitle;
+  (d.ownPages || []).forEach((v, i) => {
+    if (ownPageTextareas[i] && v) {
+      ownPageTextareas[i].value = v;
+      ownPageTextareas[i].dispatchEvent(new Event("input"));
+    }
+  });
+  if (d.mode === "own") setMode("own");
+}
+
+[childNameInput, childAgeInput, childAgeUnitInput, childGenderInput, childInterestsInput, ownStoryTitleInput, ...ownPageTextareas]
+  .forEach((el) => {
+    el.addEventListener("input", saveDraftSoon);
+    el.addEventListener("change", saveDraftSoon);
+  });
+modeAiBtn.addEventListener("click", saveDraftSoon);
+modeOwnBtn.addEventListener("click", saveDraftSoon);
+restoreDraft();
