@@ -8,6 +8,7 @@
 // хэрэглээнд саад болохгүйн тулд).
 
 const { getStore } = require("@netlify/blobs");
+const { checkSession } = require("./_auth");
 
 function getRateLimitStore() {
   const siteID = process.env.BLOBS_SITE_ID;
@@ -25,6 +26,16 @@ function getClientIp(event) {
     (headers["x-forwarded-for"] || "").split(",")[0].trim() ||
     "unknown"
   );
+}
+
+// Хязгаарыг нэвтэрсэн хэрэглэгчийн и-мэйлээр тоолно (олон хүн нэг IP-тэй
+// байх нь түгээмэл тул). Нэвтрээгүй бол IP хаягаар тоолно.
+async function getIdentity(event) {
+  try {
+    const session = await checkSession(event);
+    if (session && session.ok && session.email) return `u:${session.email}`;
+  } catch (e) { /* session шалгаж чадахгүй бол IP руу шилжинэ */ }
+  return `ip:${getClientIp(event)}`;
 }
 
 function isAdminRequest(event) {
@@ -46,7 +57,7 @@ async function checkRateLimit(event, functionName, limit) {
     return { allowed: true };
   }
 
-  const ip = getClientIp(event);
+  const ip = await getIdentity(event);
   const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
   const key = `${functionName}:${ip}:${today}`;
 
@@ -71,7 +82,7 @@ async function checkRateLimit(event, functionName, limit) {
 async function incrementRateLimit(event, functionName) {
   if (isAdminRequest(event)) return;
 
-  const ip = getClientIp(event);
+  const ip = await getIdentity(event);
   const today = new Date().toISOString().slice(0, 10);
   const key = `${functionName}:${ip}:${today}`;
 
@@ -88,7 +99,7 @@ async function incrementRateLimit(event, functionName) {
 // Захиалга амжилттай баталгаажсаны дараа тухайн хэрэглэгчийн хязгаарыг
 // цэвэрлэж, дараагийн захиалгаа шинэ хязгаартайгаар эхлүүлэх боломж өгнө.
 async function resetRateLimit(event, functionName) {
-  const ip = getClientIp(event);
+  const ip = await getIdentity(event);
   const today = new Date().toISOString().slice(0, 10);
   const key = `${functionName}:${ip}:${today}`;
 
