@@ -1045,14 +1045,46 @@ let draftTimer = null;
 function saveDraftSoon() {
   clearTimeout(draftTimer);
   draftTimer = setTimeout(() => {
+    const draft = collectDraft();
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(collectDraft()));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
     } catch (e) { /* хадгалж чадахгүй бол чимээгүй өнгөрнө */ }
+    syncDraftToServer(draft);
   }, 400);
+}
+
+// Админ харах боломжтой байхаар ноорогийг (зөвхөн текст) сервер рүү илгээнэ.
+// Нэвтрээгүй зочинд ч ажиллана; санамсаргүй draftId-аар ялгана.
+function getDraftId() {
+  let id = null;
+  try { id = localStorage.getItem("ztDraftId"); } catch (e) {}
+  if (!id) {
+    id = generateRequestId();
+    try { localStorage.setItem("ztDraftId", id); } catch (e) {}
+  }
+  return id;
+}
+function syncDraftToServer(draft) {
+  try {
+    fetch("/.netlify/functions/save-draft", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ draftId: getDraftId(), data: draft }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch (e) {}
 }
 
 function clearDraft() {
   clearTimeout(draftTimer);
+  try {
+    fetch("/.netlify/functions/save-draft", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ draftId: getDraftId(), delete: true }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch (e) {}
   try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
 }
 

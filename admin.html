@@ -621,6 +621,15 @@
     </div>
 
     <div class="promo-panel">
+      <button type="button" class="btn-toggle-promo" id="toggleDraftsBtn">📝 Захиалга болоогүй ноорогууд</button>
+      <div id="draftsPanelBody" hidden>
+        <p class="stats-note" style="margin:0 0 10px;">Хэрэглэгчийн форм дээр бичсэн, одоогоор захиалга болоогүй текстүүд (зураг байхгүй). Захиалга хийгдэхэд ноорог устна.</p>
+        <button type="button" class="btn-promo-create" id="draftsRefreshBtn">Шинэчлэх</button>
+        <div id="draftsContainer" style="margin-top:10px;">Ачааллаж байна…</div>
+      </div>
+    </div>
+
+    <div class="promo-panel">
       <button type="button" class="btn-toggle-promo" id="toggleStatsBtn">📊 Статистик</button>
       <div id="statsPanelBody" hidden>
         <div class="stats-toolbar">
@@ -2630,6 +2639,38 @@ async function downloadPrintPdf(order) {
 
 // ---------- промо код удирдлага ----------
 
+
+// ---------- ноорогууд ----------
+const draftsPanelBody = document.getElementById("draftsPanelBody");
+const draftsContainer = document.getElementById("draftsContainer");
+document.getElementById("toggleDraftsBtn").addEventListener("click", () => {
+  draftsPanelBody.hidden = !draftsPanelBody.hidden;
+  if (!draftsPanelBody.hidden) loadDrafts();
+});
+document.getElementById("draftsRefreshBtn").addEventListener("click", () => loadDrafts());
+
+async function loadDrafts() {
+  draftsContainer.textContent = "Ачааллаж байна…";
+  try {
+    const res = await adminFetch("/.netlify/functions/list-drafts");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Алдаа гарлаа");
+    if (!data.drafts.length) { draftsContainer.textContent = "Ноорог алга."; return; }
+    draftsContainer.innerHTML = data.drafts.map((d) => {
+      const age = d.childAge ? `${escapeHtml(d.childAge)} ${d.childAgeUnit === "month" ? "сар" : "нас"}` : "—";
+      const body = d.mode === "own"
+        ? `<b>${escapeHtml(d.ownTitle || "(гарчиггүй)")}</b><ol style="margin:6px 0 0 18px;">${
+            d.ownPages.map((p) => p ? `<li>${escapeHtml(p)}</li>` : "").join("")}</ol>`
+        : `Сонирхол: ${escapeHtml(d.childInterests || "—")}`;
+      return `<div style="border:1px solid var(--cream-2);border-radius:10px;padding:10px;margin-bottom:8px;font-size:13px;">
+        <div><b>${escapeHtml(d.childName || "(нэргүй)")}</b> · ${age} · ${escapeHtml(d.childGender || "—")} · ${d.mode === "own" ? "Өөрийн түүх" : "AI түүх"}</div>
+        <div class="stats-note">${new Date(d.updatedAt).toLocaleString("mn-MN")}</div>
+        <div style="margin-top:6px;white-space:pre-wrap;">${body}</div></div>`;
+    }).join("");
+  } catch (err) {
+    draftsContainer.innerHTML = `<p>Алдаа: ${escapeHtml(err.message)}</p>`;
+  }
+}
 
 // ---------- статистик ----------
 const toggleStatsBtn = document.getElementById("toggleStatsBtn");
