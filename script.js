@@ -188,10 +188,47 @@ photoInput.addEventListener("change", () => {
   if (file) handleFile(file);
 });
 
-function handleFile(file) {
-  if (!file.type.startsWith("image/")) {
-    alert("Зөвхөн зургийн файл сонгоно уу (JPG, PNG, WEBP).");
+function isHeicFile(file) {
+  return /image\/hei[cf]/i.test(file.type || "") || /\.hei[cf]$/i.test(file.name || "");
+}
+
+let heicLibPromise = null;
+function loadHeicLib() {
+  if (window.heic2any) return Promise.resolve(window.heic2any);
+  if (!heicLibPromise) {
+    heicLibPromise = new Promise((resolve, reject) => {
+      const el = document.createElement("script");
+      el.src = "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js";
+      el.onload = () => resolve(window.heic2any);
+      el.onerror = () => { heicLibPromise = null; reject(new Error("heic2any ачаалагдсангүй")); };
+      document.head.appendChild(el);
+    });
+  }
+  return heicLibPromise;
+}
+
+async function handleFile(file) {
+  const heic = isHeicFile(file);
+  if (!heic && !(file.type || "").startsWith("image/")) {
+    alert("Зөвхөн зургийн файл сонгоно уу (JPG, PNG, WEBP, HEIC).");
     return;
+  }
+
+  let source = file;
+  if (heic) {
+    const emptyHtml = uploadEmpty.innerHTML;
+    uploadEmpty.textContent = "HEIC зургийг хөрвүүлж байна…";
+    try {
+      const convert = await loadHeicLib();
+      const out = await convert({ blob: file, toType: "image/jpeg", quality: 0.9 });
+      source = Array.isArray(out) ? out[0] : out;
+      uploadEmpty.innerHTML = emptyHtml;
+    } catch (err) {
+      console.error("HEIC convert failed:", err);
+      uploadEmpty.innerHTML = emptyHtml;
+      alert("HEIC зургийг хөрвүүлж чадсангүй. Зургаа JPG болгоод (эсвэл дэлгэцийн зураг авч) дахин оруулна уу.");
+      return;
+    }
   }
 
   const reader = new FileReader();
@@ -207,7 +244,7 @@ function handleFile(file) {
   reader.onerror = () => {
     alert("Зургийг уншихад алдаа гарлаа. Дахин сонгож үзнэ үү.");
   };
-  reader.readAsDataURL(file);
+  reader.readAsDataURL(source);
 }
 
 // Зургийг дээд тал нь maxDim пиксель урттай, JPEG хэлбэрт хувиргаж хэмжээг
