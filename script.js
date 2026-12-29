@@ -500,6 +500,16 @@ orderForm.addEventListener("submit", async (e) => {
   orderSubmitBtn.textContent = "Илгээж байна…";
 
   try {
+    // Netlify function-ий хүсэлтийн хязгаар ~6MB тул, зураг том бол илгээхээсээ
+    // өмнө 2048px / JPEG болгож багасгана (хэвлэхэд 17см дээр ~300 DPI хэвээр).
+    let pageImageToSend = firstPageImageBase64;
+    if (pageImageToSend && pageImageToSend.length > 2500000) {
+      pageImageToSend = await new Promise((resolve) => resizeImage(pageImageToSend, 2048, 0.9, resolve));
+    }
+    if (pageImageToSend && pageImageToSend.length > 4000000) {
+      pageImageToSend = await new Promise((resolve) => resizeImage(pageImageToSend, 1800, 0.85, resolve));
+    }
+
     const orderResult = await fetchJsonWithRetry("/.netlify/functions/create-order", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-auth-token": authToken },
@@ -511,7 +521,7 @@ orderForm.addEventListener("submit", async (e) => {
         storyTitle: currentStoryTitle,
         storyPages,
         photoBase64: photoDataUrl,
-        firstPageImageBase64,
+        firstPageImageBase64: pageImageToSend,
         contactPhone: phone,
         contactAddress: address,
         contactNote: orderNoteInput.value.trim(),
