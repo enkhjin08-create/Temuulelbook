@@ -192,19 +192,41 @@ function isHeicFile(file) {
   return /image\/hei[cf]/i.test(file.type || "") || /\.hei[cf]$/i.test(file.name || "");
 }
 
-let heicLibPromise = null;
-function loadHeicLib() {
-  if (window.heic2any) return Promise.resolve(window.heic2any);
-  if (!heicLibPromise) {
-    heicLibPromise = new Promise((resolve, reject) => {
+const heicLibPromises = {};
+function loadScriptOnce(url, globalName) {
+  if (window[globalName]) return Promise.resolve(window[globalName]);
+  if (!heicLibPromises[url]) {
+    heicLibPromises[url] = new Promise((resolve, reject) => {
       const el = document.createElement("script");
-      el.src = "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js";
-      el.onload = () => resolve(window.heic2any);
-      el.onerror = () => { heicLibPromise = null; reject(new Error("heic2any ачаалагдсангүй")); };
+      el.src = url;
+      el.onload = () => (window[globalName] ? resolve(window[globalName]) : reject(new Error(`${globalName} олдсонгүй`)));
+      el.onerror = () => { delete heicLibPromises[url]; reject(new Error(`${url} ачаалагдсангүй`)); };
       document.head.appendChild(el);
     });
   }
-  return heicLibPromise;
+  return heicLibPromises[url];
+}
+
+// HEIC → JPEG. Шинэ iPhone-ийн HEIC-г heic-to (шинэ libheif) уншдаг, heic2any
+// заримдаа уншдаггүй тул эхлээд heic-to, дараа нь heic2any-г оролдоно.
+async function convertHeicToJpeg(file) {
+  const errors = [];
+  try {
+    const heicTo = await loadScriptOnce("https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/iife/heic-to.js", "HeicTo");
+    return await heicTo({ blob: file, type: "image/jpeg", quality: 0.9 });
+  } catch (err) {
+    console.error("heic-to failed:", err);
+    errors.push(`heic-to: ${(err && err.message) || err}`);
+  }
+  try {
+    const heic2any = await loadScriptOnce("https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js", "heic2any");
+    const out = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.9 });
+    return Array.isArray(out) ? out[0] : out;
+  } catch (err) {
+    console.error("heic2any failed:", err);
+    errors.push(`heic2any: ${(err && err.message) || JSON.stringify(err)}`);
+  }
+  throw new Error(errors.join(" | "));
 }
 
 async function handleFile(file) {
@@ -219,14 +241,11 @@ async function handleFile(file) {
     const emptyHtml = uploadEmpty.innerHTML;
     uploadEmpty.textContent = "HEIC зургийг хөрвүүлж байна…";
     try {
-      const convert = await loadHeicLib();
-      const out = await convert({ blob: file, toType: "image/jpeg", quality: 0.9 });
-      source = Array.isArray(out) ? out[0] : out;
+      source = await convertHeicToJpeg(file);
       uploadEmpty.innerHTML = emptyHtml;
     } catch (err) {
-      console.error("HEIC convert failed:", err);
       uploadEmpty.innerHTML = emptyHtml;
-      alert("HEIC зургийг хөрвүүлж чадсангүй. Зургаа JPG болгоод (эсвэл дэлгэцийн зураг авч) дахин оруулна уу.");
+      alert(`HEIC зургийг хөрвүүлж чадсангүй. Зургаа JPG болгоод (эсвэл дэлгэцийн зураг авч) дахин оруулна уу.\n\nАлдаа: ${err.message}`);
       return;
     }
   }
